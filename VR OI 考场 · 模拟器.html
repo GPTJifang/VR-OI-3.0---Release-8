@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<!-- saved from url=(0043)https://aakaakii.github.io/vr-oi-simulator/ -->
+<html lang="zh-CN"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>VR OI 考场 · 模拟器</title>
+<link rel="stylesheet" href="./VR OI 考场 · 模拟器_files/main.css">
+</head>
+<body>
+
+<canvas id="scene" width="2304" height="1237" style="width: 1536px; height: 825px;"></canvas>
+<div id="redFlash"></div>
+<div id="hpBar">
+  <i class="on"></i><i class="on"></i><i class="on"></i>
+  <span id="hpInvulnerabilityTimer" aria-label="无敌剩余时间"></span>
+  <span id="hpShieldOverlay" aria-hidden="true"></span>
+</div>
+<div id="bossBlindOverlay" class="hidden" aria-live="assertive">
+  <div id="bossBlindMessage">视野被致盲</div>
+  <span id="bossBlindTimer">5.0 秒后恢复</span>
+</div>
+<div id="rewindTransitionOverlay" class="hidden" role="status" aria-live="assertive">
+  <div id="rewindTransitionMessage">正在回滚中…</div>
+</div>
+<div id="bossStaminaBar" class="hidden" aria-label="玩家体力">
+  <span>体力</span>
+  <div class="stamina-track"><i id="bossStaminaFill"></i></div>
+  <b id="bossStaminaText">10 / 10</b>
+</div>
+<div id="tenseVignette" style="opacity: 0;"></div>
+<div id="crosshair" class="hidden"></div>
+
+<div id="hud" class="hidden">
+  <div id="hudTimer">04:00:00</div>
+  <div id="hudScore">总分 <b>0</b> / 400</div>
+  <div id="playerAmmoPanel">
+    <div id="playerCannonAmmo" aria-live="polite">炮弹 0 · 右键发射</div>
+    <div id="playerPaperAirplanes" aria-live="polite">纸飞机 0 · Z 使用</div>
+    <div id="playerFps" aria-live="off">帧率：-- FPS</div>
+  </div>
+  <div id="playerInventoryPanel">
+    <div id="playerPotions" role="listbox" aria-label="物品栏，按 F 切换，按 Q 使用" aria-live="polite">
+      <div class="inventory-slot selected" role="option" aria-selected="true">
+        <kbd>1</kbd><span>回血药水</span><b class="inventory-count">0</b>
+      </div>
+      <div class="inventory-slot" role="option" aria-selected="false">
+        <kbd>2</kbd><span>速度药水</span><b class="inventory-count">0</b>
+      </div>
+      <div class="inventory-slot" role="option" aria-selected="false">
+        <kbd>3</kbd><span>缓慢药水</span><b class="inventory-count">0</b>
+      </div>
+      <div class="inventory-slot" role="option" aria-selected="false">
+        <kbd>4</kbd><span>虚弱药水</span><b class="inventory-count">0</b>
+      </div>
+      <div class="inventory-slot" role="option" aria-selected="false">
+        <kbd>5</kbd><span>隐身药水</span><i class="inventory-timer"></i><b class="inventory-count">0</b>
+      </div>
+      <div class="inventory-slot" role="option" aria-selected="false">
+        <kbd>6</kbd><span>主动技能（未携带）</span><b class="inventory-count">—</b>
+      </div>
+      <div class="inventory-slot hidden" role="option" aria-selected="false">
+        <kbd>X</kbd><span>研发基地</span><b class="inventory-count">就绪</b>
+      </div>
+    </div>
+    <div id="playerPassiveSkill" role="status" aria-live="polite">被动技能：不携带</div>
+  </div>
+  <div id="hudRightColumn">
+    <div id="hudProbs"><div class="row ">
+              <span>P15861 A_Step_Back</span><b>0</b>
+            </div><div class="row ">
+              <span>P15862 回去！</span><b>0</b>
+            </div><div class="row ">
+              <span>P17432 彼方的她</span><b>0</b>
+            </div><div class="row ">
+              <span>P14965 昔涟</span><b>0</b>
+            </div></div>
+    <div id="minimapWrap" class="hidden">
+      <canvas id="minimap" width="140" height="124"></canvas>
+    </div>
+  </div>
+  <button id="btnSettings">⚙ 设置</button>
+  <button id="btnEnd">交卷离场</button>
+</div>
+<div id="bossHud" class="hidden">
+  <div class="boss-hud-title"><span>最终守卫 · <b id="bossStageText">阶段 1</b></span><span id="bossHpText"></span></div>
+  <div class="boss-hp-track">
+    <i id="bossHpFill"></i>
+    <b id="bossHpDivider1" class="boss-hp-divider"></b>
+    <b id="bossHpDivider2" class="boss-hp-divider"></b>
+  </div>
+  <div id="bossCloneBars" class="hidden" aria-label="Boss 分身血量"></div>
+  <div id="bossHazardText"></div>
+</div>
+<div id="pvpHud" class="hidden" aria-live="polite">
+  <div class="pvp-hud-name" id="pvpOpponentName">对手</div>
+  <div class="pvp-hud-health"><i id="pvpOpponentHealth"></i></div>
+  <div class="pvp-hud-status" id="pvpConnectionStatus">等待连接</div>
+  <div class="pvp-hud-latency" id="pvpLatencyStatus" aria-live="off">往返延迟：测量中</div>
+</div>
+<div id="pvpResult" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pvpResultTitle">
+  <div class="pvp-result-card">
+    <h2 id="pvpResultTitle">对局结束</h2>
+    <p id="pvpResultMessage"></p>
+    <button id="pvpReturnToMenu" class="btn primary" type="button">返回主菜单</button>
+  </div>
+</div>
+<div id="prompt" class="hidden"></div>
+<div id="toastStack"></div>
+<div id="spawnToastStack"></div>
+<div id="achNotify"></div>
+
+<!-- ===================== 开始界面 ===================== -->
+<div id="start" data-start-mode="solo">
+  <h1>VR OI 考场</h1>
+  <div class="sub">NATIONAL OLYMPIAD IN INFORMATICS · VIRTUAL ARENA</div>
+  <div class="challenge-mode-tabs start-mode-tabs" id="startModeTabs" role="tablist"
+    aria-label="选择游戏模式">
+    <button class="challenge-mode-tab" type="button" role="tab" aria-selected="true"
+      data-start-mode-tab="solo">单人考试</button>
+    <button class="challenge-mode-tab" type="button" role="tab" aria-selected="false"
+      data-start-mode-tab="create">联机PVP（创建）</button>
+    <button class="challenge-mode-tab" type="button" role="tab" aria-selected="false"
+      data-start-mode-tab="connect">联机PVP（连接）</button>
+  </div>
+  <div class="challenge-mode-tabs" id="challengeModeTabs" role="tablist"
+    aria-label="选择游戏模式">
+    <button id="challengeModeCustom" class="challenge-mode-tab" type="button" role="tab"
+      data-boss-challenge-mode="custom" aria-controls="startSettingsPanel">自定义</button>
+    <button id="challengeModeEasy" class="challenge-mode-tab" type="button" role="tab"
+      data-boss-challenge-mode="easy" aria-controls="startSettingsPanel">Boss挑战(Easy)</button>
+    <button id="challengeModeMedium" class="challenge-mode-tab" type="button" role="tab"
+      data-boss-challenge-mode="medium" aria-controls="startSettingsPanel">Boss挑战(Medium)</button>
+    <button id="challengeModeHard" class="challenge-mode-tab" type="button" role="tab"
+      data-boss-challenge-mode="hard" aria-controls="startSettingsPanel">Boss挑战(Hard)</button>
+    <button id="challengeModeImpossible" class="challenge-mode-tab" type="button" role="tab"
+      data-boss-challenge-mode="impossible" aria-controls="startSettingsPanel">Boss挑战(Impossible)</button>
+    <button id="challengeModeUnbalanced" class="challenge-mode-tab" type="button" role="tab"
+      data-boss-challenge-mode="unbalanced" aria-controls="startSettingsPanel">Boss挑战(Unbalanced)</button>
+  </div>
+  <div class="card" id="startSettingsPanel" role="tabpanel"
+    aria-labelledby="challengeModeCustom">
+    <b>考试须知</b><br>
+    比赛时长 <b>4 小时</b>，共 <b>4 道题</b>，满分 <b>400 分</b>。<br>
+    <div class="shortcut-list" aria-label="快捷键说明">
+      <div class="shortcut-row">
+        <b>移动与技能</b>
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动、
+          <kbd>Shift</kbd> 短按突刺（消耗1.5格体力）、长按疾跑、
+          <kbd>空格</kbd> 跳跃、
+          <kbd>鼠标中键</kbd>/<kbd>Enter</kbd>/<kbd>6</kbd> 使用卡槽6主动技能；
+          携带研发基地时按 <kbd>X</kbd> 使用；<kbd>Z</kbd> 使用纸飞机（Boss 战）；移动鼠标转动视角。</span>
+      </div>
+      <div class="shortcut-row">
+        <b>交互与战斗</b>
+        <span><kbd>E</kbd> 或 <kbd>鼠标左键</kbd> 交互（电脑、草稿纸、水杯、出门）；
+          准星对准目标时左键出拳；<kbd>鼠标右键</kbd> 发射炮弹。</span>
+      </div>
+      <div class="shortcut-row">
+        <b>药水与技能</b>
+        <span><kbd>1</kbd> 回血、<kbd>2</kbd> 速度、<kbd>3</kbd> 缓慢、
+          <kbd>4</kbd> 虚弱、<kbd>5</kbd> 隐身药水；<kbd>6</kbd> 使用卡槽6技能；
+          携带研发基地时按 <kbd>X</kbd> 打开替换菜单。</span>
+      </div>
+      <div class="shortcut-row">
+        <b>其他操作</b>
+        <span><kbd>F</kbd>/<kbd>G</kbd> 切换物品栏，<kbd>Q</kbd> 使用选中物品，
+          <kbd>V</kbd> 干扰同学，<kbd>H</kbd> 举手呼叫监考，
+          <kbd>Esc</kbd> 释放鼠标或打开设置。</span>
+      </div>
+    </div>
+    <div class="shortcut-note">
+      弹窗操作：<b>视线停留 1 秒</b>自动确认，也可直接左键点击。
+    </div>
+
+    <div class="set-title">视角手感调校</div>
+    <div class="setting-row">
+      <label>鼠标灵敏度</label>
+      <input type="range" id="turnSliderStart" min="1" max="20" value="10">
+      <span class="val" id="turnValueStart">2.5</span>
+    </div>
+    <div class="setting-row">
+      <label>视角平滑</label>
+      <input type="range" id="smoothSliderStart" min="0" max="90" value="35">
+      <span class="val" id="smoothValueStart">25%</span>
+    </div>
+    <div class="setting-row">
+      <label>时间流速</label>
+      <input type="range" id="timeSliderStart" min="1" max="60" value="15">
+      <span class="val" id="timeValueStart">1×</span>
+    </div>
+    <div class="setting-row">
+      <label>音量</label>
+      <input type="range" id="volSliderStart" min="0" max="100" value="60">
+      <span class="val" id="volValueStart">0%</span>
+    </div>
+    <div class="setting-row">
+      <label>镜头晃动</label>
+      <span class="toggle" id="shakeToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>动态模糊（拖影）</label>
+      <span class="toggle on" id="motionBlurToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>显示FPS</label>
+      <span class="toggle on" id="showFpsToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>低帧率时自动关闭打击特效</label>
+      <span class="toggle on" id="autoDisableHitEffectsToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>监考老师警告弹窗</label>
+      <span class="toggle on" id="teacherWarningToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>Boss 胜利后的提示弹窗</label>
+      <span class="toggle on" id="finalVictoryPromptToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>下方弹窗文本框上限</label>
+      <input type="range" id="toastMaxPerSideSliderStart" min="1" max="16" step="1" value="8"
+        aria-label="开始菜单下方弹窗文本框数量上限，每侧">
+      <span class="val" id="toastMaxPerSideValueStart">8 个/侧</span>
+    </div>
+    <div class="set-title">玩法选项</div>
+    <div class="setting-row">
+      <label>开启 Boss 挑战</label>
+      <span class="toggle on" id="bossChallengeToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>Boss 前刷新精英怪</label>
+      <span class="toggle" id="preBossEliteToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>致盲时显示提示字幕</label>
+      <span class="toggle" id="bossBlindPromptToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>自动跳跃</label>
+      <span class="toggle on" id="autoJumpToggleStart"
+        title="靠近可跳上的地形台阶时自动起跳；桌子等障碍物不会触发。"></span>
+    </div>
+    <div class="setting-row">
+      <label>保安警告弹窗</label>
+      <span class="toggle on" id="guardWarningsToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>进入考场时直接挑战 Boss</label>
+      <span class="toggle" id="startAtBossToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label title="战斗期间禁用鼠标左键打开电脑，E 键仍可使用">战斗防电脑误触</label>
+      <span class="toggle" id="combatComputerClickGuardToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>开启精英怪冷却条</label>
+      <span class="toggle on" id="eliteCooldownBarsToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label>开启精英怪冷却读秒</label>
+      <span class="toggle" id="eliteCooldownCountdownToggleStart"></span>
+    </div>
+    <div class="setting-row">
+      <label for="activeSkillStart">主动技能</label>
+      <select id="activeSkillStart" aria-label="开始菜单携带的主动技能">
+        <option value="none">不携带</option>
+        <option value="while1">while(1)（时停6秒/冷却60秒）</option>
+        <option value="rand">rand()（15秒/冷却30秒）</option>
+        <option value="blackHole">负环黑洞（持续3秒/冷却45秒）</option>
+        <option value="persistentSegmentTree">可持久化线段树（回溯后冷却75秒，可重复使用）</option>
+        <option value="o3Optimization">O3优化（持续7.5秒/冷却75秒；体力无限、冲刺2.8米、Boss/分身受击间隔0.15秒；精英原间隔更短则不变；冷却中已冷却5秒可透支，每剩15秒扣1血、最多3血，持续按冷却进度折算）</option>
+        <option value="eightToneChord">八音和弦（转化半径2.9米内保安，冷却80秒）</option>
+        <option value="researchBase">研发基地（冷却90秒，可更换主动技能；卡槽6技能冷却+12.5%）</option>
+      </select>
+    </div>
+    <div id="researchBaseSkillRow" class="setting-row hidden">
+      <label for="researchBaseSkillStart">卡槽6主动技能</label>
+      <select id="researchBaseSkillStart" aria-label="研发基地携带的卡槽6主动技能">
+        <option value="none">不携带</option>
+        <option value="while1">while(1)（时停6秒/冷却60秒）</option>
+        <option value="rand">rand()（15秒/冷却30秒）</option>
+        <option value="blackHole">负环黑洞（持续3秒/冷却45秒）</option>
+        <option value="persistentSegmentTree">可持久化线段树（回溯后冷却75秒；研发基地携带时+12.5%）</option>
+        <option value="o3Optimization">O3优化（持续7.5秒/冷却75秒；体力无限、冲刺2.8米、Boss/分身受击间隔0.15秒；精英原间隔更短则不变；冷却中已冷却5秒可透支，每剩15秒扣1血、最多3血，持续按冷却进度折算）</option>
+        <option value="eightToneChord">八音和弦（转化半径2.9米内保安，冷却80秒）</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <label for="passiveSkillStart">被动技能</label>
+      <select id="passiveSkillStart" aria-label="开始菜单携带的被动技能">
+        <option value="none">不携带</option>
+        <option value="mysteryGreedy">神秘贪心（受击10%概率闪避，冲刺期间无敌）</option>
+        <option value="simulationAnger">模拟上火（生命值＜30%：1.5×；＞30%至60%：1.2×；其余：1.0×冷却速度）</option>
+        <option value="energyCrystal">能量水晶（每30秒回复1血、1盾）</option>
+        <option value="o2Optimization">O2优化（冲刺2.5米；体力使用后/耗尽后等待1.5/4秒、恢复0.6点/秒，炮弹冷却0秒；不可与O3同时携带）</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <label>按住左键连点</label>
+      <span class="toggle" id="autoClickerToggleStart"
+        title="仅重复攻击；普通交互仍需单击。"></span>
+    </div>
+    <div class="setting-row">
+      <label>连点间隔</label>
+      <input type="range" id="autoClickIntervalStart" min="1" max="100" step="1" value="50"
+        aria-label="开始界面连点间隔，毫秒">
+      <input class="val" type="number" id="autoClickIntervalNumberStart" min="1" max="100"
+        step="1" value="50" aria-label="开始界面连点间隔，毫秒"
+        style="width:68px;min-width:68px;font-family:inherit">
+      <span style="font-size:12px;color:#7c869c">毫秒</span>
+    </div>
+    <div class="setting-row">
+      <label>初始血量</label>
+      <input type="range" id="initialHpSliderStart" min="1" max="10" step="1" value="3"
+        aria-label="开始界面初始血量">
+      <input class="val" type="number" id="initialHpNumberStart" min="1" max="10"
+        step="1" value="3" aria-label="开始界面初始血量"
+        style="width:68px;min-width:68px;font-family:inherit">
+      <span style="font-size:12px;color:#7c869c">格</span>
+    </div>
+    <div class="set-title">最终 Boss</div>
+    <div class="setting-row">
+      <label>Boss 基础血量</label>
+      <input type="range" id="bossHealthSliderStart" min="10" max="100" step="1" value="30"
+        aria-label="开始界面 Boss 基础血量">
+      <input class="val" type="number" id="bossHealthNumberStart" min="10" max="100"
+        step="1" value="30" aria-label="开始界面 Boss 基础血量"
+        style="width:68px;min-width:68px;font-family:inherit">
+      <span style="font-size:12px;color:#7c869c">格</span>
+    </div>
+    <div class="sub" style="margin:0 0 12px">
+      此数值影响 Boss 的基础耐久，战斗中还会出现新的变化。
+    </div>
+    <div class="setting-row">
+      <label>体力上限</label>
+      <input type="range" id="bossStaminaSliderStart" min="1" max="30" step="1" value="5"
+        aria-label="开始界面体力上限">
+      <input class="val" type="number" id="bossStaminaNumberStart" min="1" max="30"
+        step="1" value="5" aria-label="开始界面体力上限"
+        style="width:68px;min-width:68px;font-family:inherit">
+      <span style="font-size:12px;color:#7c869c">点</span>
+    </div>
+    <div class="sub" style="margin:0 0 12px">
+      短按 Shift 可向前突刺并消耗体力；携带 O2 或 O3 优化时突刺更远，携带神秘贪心时冲刺期间无敌。长按 Shift 疾跑，Boss 战中会持续消耗体力；O3 优化生效时体力消耗暂停。未携带 O2 优化时，体力恢复较慢；耗尽后需要等待更久才能恢复。
+    </div>
+    <div class="setting-row">
+      <label>每种精英保安上限</label>
+      <input type="range" id="bossEliteCountSliderStart" min="1" max="5" step="1" value="1"
+        aria-label="开始界面每种精英保安数量上限">
+      <span class="val" id="bossEliteCountValueStart">1 只</span>
+    </div>
+    <div class="setting-row">
+      <label>精英保安刷新概率上限</label>
+      <input type="range" id="bossEliteChanceSliderStart" min="0" max="10" step="0.1" value="3"
+        aria-label="开始界面精英保安刷新概率上限，每秒百分比">
+      <span class="val" id="bossEliteChanceValueStart">3.0%/秒</span>
+    </div>
+    <div class="sub" style="margin:0 0 12px">
+      精英保安刷新机会会随战况变化；将概率设为 0 可关闭刷新。
+    </div>
+    <div class="setting-row">
+      <label>Boss 难度</label>
+      <select id="bossDifficultyStart" aria-label="开始界面 Boss 难度">
+        <option value="easy">简单</option>
+        <option value="normal" selected>普通</option>
+        <option value="hard">困难</option>
+      </select>
+    </div>
+  </div>
+  <div class="card pvp-start-panel hidden" id="pvpCreatePanel">
+    <h2>创建联机 PVP 房间</h2>
+    <p>创建者设置本局规则。连接码通过公共 STUN 尝试建立跨网络直连，不要求双方在同一局域网；双方需使用当前版本，并手动互换创建码和回应码。</p>
+    <p>连接码包含用于建连的网络地址，公共 STUN 服务也会看到你的公网 IP。当前没有 TURN 中继，严格 NAT 或限制 UDP 的网络可能无法连接。</p>
+    <p>技能的玩家间联机效果和平衡之后待调整；目前该模式可能有许多问题。</p>
+    <div class="set-title">创建者设置</div>
+    <div id="pvpCreateSettings"></div>
+    <div class="setting-row">
+      <label for="pvpNormalSpawnRate">普通保安刷新速率</label>
+      <input type="range" id="pvpNormalSpawnRate" min="0" max="12" step="0.5" value="2">
+      <span class="val" id="pvpNormalSpawnRateValue">2 名/分钟</span>
+    </div>
+    <div class="pvp-code-section">
+      <label for="pvpOfferCode">创建码（发给连接者）</label>
+      <textarea id="pvpOfferCode" rows="4" readonly
+        placeholder="点击“生成创建码”后显示"></textarea>
+      <button id="pvpCreateOffer" class="btn primary" type="button">生成创建码</button>
+      <button id="pvpCopyOffer" class="btn" type="button">复制创建码</button>
+    </div>
+    <div class="pvp-code-section">
+      <label for="pvpHostAnswerCode">输入连接者返回的连接码</label>
+      <textarea id="pvpHostAnswerCode" rows="3"
+        placeholder="将连接者生成的回应码粘贴到这里"></textarea>
+      <button id="pvpAcceptAnswer" class="btn" type="button">确认连接并进入房间</button>
+    </div>
+    <div id="pvpCreateStatus" class="pvp-panel-status" role="status" aria-live="polite">
+      生成创建码后，把它发给对方；等待对方返回连接码。
+    </div>
+  </div>
+  <div class="card pvp-start-panel hidden" id="pvpConnectPanel">
+    <h2>连接联机 PVP 房间</h2>
+    <p>连接者选择自己的技能和手感；血量、体力及刷怪规则由创建者决定。</p>
+    <p>本模式使用公共 STUN 尝试跨网络直连；双方需使用当前版本并手动互换连接码。连接码含网络地址，请只发给对手；严格 NAT 或限制 UDP 的网络需要 TURN 中继。</p>
+    <p>技能的玩家间联机效果和平衡之后待调整；目前该模式可能有许多问题。</p>
+    <div class="set-title">连接者设置</div>
+    <div id="pvpConnectSettings"></div>
+    <div class="pvp-code-section">
+      <label for="pvpConnectOfferCode">输入创建者发来的创建码</label>
+      <textarea id="pvpConnectOfferCode" rows="4"
+        placeholder="粘贴创建者生成的创建码"></textarea>
+      <button id="pvpCreateAnswer" class="btn primary" type="button">生成回应码</button>
+    </div>
+    <div class="pvp-code-section">
+      <label for="pvpConnectAnswerCode">回应码（发回创建者）</label>
+      <textarea id="pvpConnectAnswerCode" rows="4" readonly
+        placeholder="生成回应码后发回创建者"></textarea>
+      <button id="pvpCopyAnswer" class="btn" type="button">复制回应码</button>
+    </div>
+    <div id="pvpConnectStatus" class="pvp-panel-status" role="status" aria-live="polite">
+      粘贴创建码并生成回应码，再把回应码发回创建者。
+    </div>
+  </div>
+  <button id="btnStart">进 入 考 场</button>
+  <button id="btnOpenLeaderboard" type="button" style="display:none">打开排行榜</button>
+  <button id="btnClearSaveStart" style="margin:14px auto 0;display:block;padding:9px 26px;
+    background:transparent;border:1px solid #4a3a3a;color:#c08a8a;border-radius:8px;
+    font-size:12px;cursor:pointer;font-family:inherit;letter-spacing:2px">
+  清空当前模式存档
+  </button>
+</div>
+
+<!-- ===================== 暂停菜单 ===================== -->
+<div id="pauseMenu" class="screen hidden">
+  <div class="pbox">
+    <h2>设置</h2>
+    <div class="sub">比赛时间不会因为打开这个面板而暂停。</div>
+    <div class="set-title" style="border-top:none;margin-top:10px;padding-top:0">视角手感</div>
+    <div class="setting-row">
+      <label>鼠标灵敏度</label>
+      <input type="range" id="turnSlider" min="1" max="20" value="10">
+      <span class="val" id="turnValue">2.5</span>
+    </div>
+    <div class="setting-row">
+      <label>视角平滑</label>
+      <input type="range" id="smoothSlider" min="0" max="90" value="35">
+      <span class="val" id="smoothValue">25%</span>
+    </div>
+    <div class="set-title">比赛</div>
+    <div class="setting-row">
+      <label>时间流速</label>
+      <input type="range" id="timeSlider" min="1" max="60" value="15">
+      <span class="val" id="timeValue">1×</span>
+    </div>
+    <div class="setting-row">
+      <label>音量</label>
+      <input type="range" id="volSlider" min="0" max="100" value="60">
+      <span class="val" id="volValue">0%</span>
+    </div>
+    <div class="setting-row">
+      <label>音效</label>
+      <span class="toggle on" id="muteToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>镜头晃动</label>
+      <span class="toggle" id="shakeToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>动态模糊（拖影）</label>
+      <span class="toggle on" id="motionBlurToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>监考老师警告弹窗</label>
+      <span class="toggle on" id="teacherWarningToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>Boss 胜利后的提示弹窗</label>
+      <span class="toggle on" id="finalVictoryPromptToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>开启 Boss 挑战</label>
+      <span class="toggle on" id="bossChallengeToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>Boss 前刷新精英怪</label>
+      <span class="toggle" id="preBossEliteToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>致盲时显示提示字幕</label>
+      <span class="toggle" id="bossBlindPromptToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>开启 Boss 地形改变技能</label>
+      <span class="toggle on" id="bossTerrainSkillToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>保安警告弹窗</label>
+      <span class="toggle on" id="guardWarningsToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>进入考场时直接挑战 Boss</label>
+      <span class="toggle" id="startAtBossToggle"></span>
+    </div>
+    <div class="setting-row">
+      <label>按住左键连点</label>
+      <span class="toggle" id="autoClickerToggle"
+        title="仅重复攻击；普通交互仍需单击。"></span>
+    </div>
+    <div class="setting-row">
+      <label>连点间隔</label>
+      <input type="range" id="autoClickInterval" min="1" max="100" step="1" value="50"
+        aria-label="设置菜单连点间隔，毫秒">
+      <input class="val" type="number" id="autoClickIntervalNumber" min="1" max="100"
+        step="1" value="50" aria-label="设置菜单连点间隔，毫秒"
+        style="width:68px;min-width:68px;font-family:inherit">
+      <span style="font-size:12px;color:#7c869c">毫秒</span>
+    </div>
+    <div class="setting-row">
+      <label>初始血量</label>
+      <input type="range" id="initialHpSlider" min="1" max="10" step="1" value="3"
+        aria-label="暂停菜单初始血量">
+      <input class="val" type="number" id="initialHpNumber" min="1" max="10"
+        step="1" value="3" aria-label="暂停菜单初始血量"
+        style="width:68px;min-width:68px;font-family:inherit">
+      <span style="font-size:12px;color:#7c869c">格</span>
+    </div>
+    <div class="set-title">最终 Boss</div>
+    <div class="setting-row">
+      <label>Boss 基础血量</label>
+      <input type="range" id="bossHealthSlider" min="10" max="100" step="1" value="30"
+        aria-label="暂停菜单 Boss 基础血量">
+      <input class="val" type="number" id="bossHealthNumber" min="10" max="100"
+        step="1" value="30" aria-label="暂停菜单 Boss 基础血量"
+        style="width:68px;min-width:68px;font-family:inherit">
+      <span style="font-size:12px;color:#7c869c">格</span>
+    </div>
+    <div class="sub" style="margin:0 0 12px">
+      此数值影响 Boss 的基础耐久，战斗中还会出现新的变化。
+    </div>
+    <div class="setting-row">
+      <label>体力上限</label>
+      <input type="range" id="bossStaminaSlider" min="1" max="30" step="1" value="5"
+        aria-label="暂停菜单体力上限">
+      <input class="val" type="number" id="bossStaminaNumber" min="1" max="30"
+        step="1" value="5" aria-label="暂停菜单体力上限"
+        style="width:68px;min-width:68px;font-family:inherit">
+      <span style="font-size:12px;color:#7c869c">点</span>
+    </div>
+    <div class="sub" style="margin:0 0 12px">
+      短按 Shift 可向前突刺并消耗体力；携带 O2 或 O3 优化时突刺更远，携带神秘贪心时冲刺期间无敌。长按 Shift 疾跑，Boss 战中会持续消耗体力；O3 优化生效时体力消耗暂停。未携带 O2 优化时，体力恢复较慢；耗尽后需要等待更久才能恢复。
+    </div>
+    <div class="setting-row">
+      <label>每种精英保安上限</label>
+      <input type="range" id="bossEliteCountSlider" min="1" max="5" step="1" value="1"
+        aria-label="暂停菜单每种精英保安数量上限">
+      <span class="val" id="bossEliteCountValue">1 只</span>
+    </div>
+    <div class="setting-row">
+      <label>精英保安刷新概率上限</label>
+      <input type="range" id="bossEliteChanceSlider" min="0" max="10" step="0.1" value="3"
+        aria-label="暂停菜单精英保安刷新概率上限，每秒百分比">
+      <span class="val" id="bossEliteChanceValue">3.0%/秒</span>
+    </div>
+    <div class="sub" style="margin:0 0 12px">
+      精英保安刷新机会会随战况变化；将概率设为 0 可关闭刷新。
+    </div>
+    <div class="setting-row">
+      <label>Boss 难度</label>
+      <select id="bossDifficulty" aria-label="暂停菜单 Boss 难度">
+        <option value="easy">简单</option>
+        <option value="normal" selected>普通</option>
+        <option value="hard">困难</option>
+      </select>
+    </div>
+    <div class="sub" style="margin:0 0 12px">
+      难度会调整召唤数量、召唤频率及封锁区大小和持续时间；Boss 战中修改会即时生效。
+    </div>
+    <div class="sub" style="margin:0 0 12px">
+      比赛中即时调整血量上限；降低上限会封顶当前血量，增加上限不会自动回血。
+    </div>
+    <div class="set-title">存档</div>
+    <div class="row2">
+      <button class="btn" id="btnSave">手动保存进度</button>
+      <button class="btn" id="btnClearSave">清除存档</button>
+    </div>
+    <div class="row2">
+      <button class="btn primary" id="btnResume">返回考场</button>
+      <button class="btn" id="btnPauseEnd">交卷离场</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 代码界面 ===================== -->
+<div id="codeUI" class="screen hidden">
+  <div class="ide">
+    <div class="ide-top">
+      <div><span class="dot" style="background:#ff5f57"></span>
+           <span class="dot" style="background:#ffbd2e"></span>
+           <span class="dot" style="background:#28c840"></span>
+           &nbsp;&nbsp;NOI 2026 · 评测环境 v3.2</div>
+      <div class="ide-time" id="ideTime">04:00:00</div>
+    </div>
+    <div class="ide-main">
+      <aside class="ide-problems" id="problemList"></aside>
+      <section class="ide-problem" id="problemPane"></section>
+      <section class="ide-editor">
+        <div class="bar">
+          <span id="fileName">T1.cpp</span>
+          <span id="cursorInfo">Ln 1, Col 1 &nbsp;·&nbsp; C++14 &nbsp;·&nbsp; g++ -O2</span>
+        </div>
+        <div class="editor-wrap">
+          <pre id="codeHighlight" aria-hidden="true"></pre>
+          <textarea id="codeArea" spellcheck="false" wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+        </div>
+      </section>
+    </div>
+    <div class="ide-bottom">
+      <button id="btnSubmit" class="btn primary">提交评测</button>
+      <button id="btnReset" class="btn">重置代码</button>
+      <span class="ide-hint">按 Esc 或点击右侧按钮离开电脑</span>
+      <button id="btnLeave" class="btn">离开电脑</button>
+    </div>
+  </div>
+  <div id="verdict" class="verdict hidden"></div>
+</div>
+
+<!-- ===================== 草稿纸 ===================== -->
+<div id="paperUI" class="screen hidden">
+  <div class="paperbox">
+    <div class="ph">
+      <span>📝 草稿纸 — 鼠标拖动书写</span>
+      <span>
+        <button class="btn" id="btnClearPaper" style="padding:4px 14px;font-size:12px">清空</button>
+        <button class="btn" id="btnClosePaper" style="padding:4px 14px;font-size:12px;margin-left:8px">放下纸 (Esc)</button>
+      </span>
+    </div>
+    <canvas id="paperCanvas"></canvas>
+  </div>
+</div>
+
+<!-- ===================== 走廊 ===================== -->
+<div id="corridorUI" class="screen hidden">
+  <div class="corrbox">
+    <div id="corrVanish">
+      <div id="corrDoor">🚪</div>
+      <div id="corrDoorLabel">洗手间</div>
+    </div>
+    <div class="corrinfo">
+      <div id="corrStep">沿着走廊走向洗手间……</div>
+      <div class="corrprogress"><i id="corrBar"></i></div>
+      <div id="corrHint">按住 W 前进</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 洗手间 ===================== -->
+<div id="bathroomUI" class="screen hidden">
+  <div class="bathbox">
+    <h2>🚻 洗手间</h2>
+    <div class="bsub" id="bathSub">第 1 / 6 步</div>
+    <div class="bstep" id="bathStepText">走向小便池</div>
+    <div class="bprogress"><i id="bathBar"></i></div>
+    <div class="bhint" id="bathHint">按住 W 前进</div>
+    <div class="bdots" id="bathDots"></div>
+  </div>
+</div>
+
+<!-- ===================== NPC 电脑 ===================== -->
+<div id="npcComputerUI" class="screen hidden">
+  <div class="npcbox">
+    <div class="npchead">
+      <span id="npcCompHead">💻 小明的电脑</span>
+      <span class="tag" id="npcCompTag">未经允许</span>
+    </div>
+    <div class="npcbody" id="npcCompCode"></div>
+    <div class="npcactions">
+      <button class="btn" id="btnCloseNPCComp">离开他的电脑 (Esc)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 结算 ===================== -->
+<div id="ending" class="screen hidden">
+  <div class="box">
+    <h2 id="endTitle">比 赛 结 束</h2>
+    <p id="endSub">评测机已停止运行，你的代码已被封存。</p>
+    <div class="big" id="endScore">0</div>
+    <div class="stat-grid" id="endStats"></div>
+    <div id="endDetail"></div>
+    <div id="endAch" class="ach-list"></div>
+    <button class="btn" id="btnBossReplay" style="display:none;margin-top:18px">回放 Boss 战</button>
+    <div class="ending-actions">
+      <button class="btn primary" id="btnRestart">再来一场</button>
+      <button class="btn" id="btnOpenLeaderboardEnding" style="display:none">打开排行榜</button>
+      <button class="btn" id="btnCopyChallengeKey" style="display:none" title="本地生成并复制本难度密钥">复制密钥</button>
+    </div>
+  </div>
+</div>
+
+<div id="bossReplayPanel" class="hidden">
+  <div id="bossReplayToasts" class="hidden" aria-live="polite"></div>
+  <div id="bossReplaySpawnToasts" class="hidden" aria-live="polite"></div>
+  <div id="bossReplayControls">
+    <div class="boss-replay-row">
+      <button class="btn" id="bossReplayToggle">暂停</button>
+      <span id="bossReplayTime">0:00 / 0:00</span>
+      <button class="btn" id="bossReplayView">第一人称</button>
+      <button class="btn" id="bossReplayExit">退出回放</button>
+    </div>
+    <input id="bossReplaySeek" type="range" min="0" max="1" step="0.01" value="0">
+    <div class="boss-replay-note">回放可切换战场总览、第一人称和第二人称视角；Boss 倒下后继续录到玩家穿过门。</div>
+  </div>
+</div>
+
+<script src="./VR OI 考场 · 模拟器_files/three.min.js.下载"></script>
+
+<!-- Three.js 加载失败兜底（需紧跟 CDN 脚本尽早执行） -->
+<script>
+if (typeof THREE === 'undefined'){
+  document.getElementById('start').innerHTML =
+    '<div style="padding:80px 20px;text-align:center;color:#f88;font-size:16px;line-height:2">' +
+    '? Three.js 加载失败<br>' +
+    '<span style="font-size:13px;color:#aaa">请检查网络能否访问 cdn.jsdelivr.net，' +
+    '或下载 three.min.js 到本地后改用相对路径</span></div>';
+  throw new Error('THREE not loaded');
+}
+</script>
+
+<!-- 静态数据 -->
+<script src="./VR OI 考场 · 模拟器_files/keywords.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/_pool.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P14962.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P14963.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P14964.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P14965.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P15861.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P15862.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P15863.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P15864.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P16184.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P16185.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P16186.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P16187.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P17431.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P17432.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P17433.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/P17434.js.下载"></script>
+
+<!-- 逻辑模块（传统脚本，共享全局作用域；顺序即依赖顺序） -->
+<script src="./VR OI 考场 · 模拟器_files/judge.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/npc-gen.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/problems.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/core.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/dialog3d.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/feedback.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/hp.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/world.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/interact.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/combat.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/boss.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/debris.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/npc.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/teacher.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/corridor.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/ide.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/paper.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/look.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/reticle.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/tension.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/postfx.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/save.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/replay.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/rewind.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/ending.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/pvp.js.下载"></script>
+<script src="./VR OI 考场 · 模拟器_files/main.js.下载"></script>
+
+
+</body></html>
