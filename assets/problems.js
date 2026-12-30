@@ -1,10 +1,10 @@
 'use strict';
 /* =========================================================
    题库逻辑：按 id 索引 / 每局随机抽 4 题
-   题面与起始模板是静态数据，存放在 assets/problems/：
-   - _pool.js       注册表 PROBLEM_DATA + STARTER_TEMPLATE（须最先加载）
+   题面与起始模板是静态数据，存放在 assets/：
+   - pool.js        注册表 PROBLEM_DATA + STARTER_TEMPLATE（须最先加载）
    - <题目 id>.js   每题一个文件，格式为 PROBLEM_DATA.push({ ... })
-   加题：在 assets/problems/ 新增文件，并在 index.html 中按其引入
+   加题：在 assets/ 新增题目文件，并在 index.html 中按其引入
    ========================================================= */
 
 const PROBLEM_POOL = PROBLEM_DATA;
